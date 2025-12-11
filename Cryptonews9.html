@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto News Dashboard</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: linear-gradient(135deg, #f0f8ff, #d0f0ff);
+        color: #222;
+        margin: 0;
+        padding: 0;
+        position: relative;
+        overflow-x: hidden;
+    }
+    /* Subtle crypto images in background */
+    body::before {
+        content: "";
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background-image: url('https://www.pngall.com/wp-content/uploads/4/Cryptocurrency-Icon-PNG-Free-Image.png');
+        background-repeat: repeat;
+        background-size: 100px 100px;
+        opacity: 0.03;
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    header {
+        text-align: center;
+        font-size: 2rem;
+        padding: 1rem;
+        background: rgba(45, 125, 70, 0.9);
+        color: white;
+        font-weight: bold;
+        letter-spacing: 1px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        position: relative;
+        z-index: 1;
+    }
+
+    .search-bar {
+        width: 100%;
+        text-align: center;
+        margin: 1rem 0;
+        position: relative;
+        z-index: 1;
+    }
+
+    .search-bar input {
+        width: 60%;
+        padding: 10px;
+        border-radius: 6px;
+        border: 1px solid #aaa;
+        font-size: 1rem;
+    }
+
+    .search-bar button {
+        padding: 10px 16px;
+        margin-left: 6px;
+        font-size: 1rem;
+        border: none;
+        cursor: pointer;
+        background: #2d7d46;
+        color: white;
+        border-radius: 6px;
+    }
+
+    /* Autocomplete dropdown */
+    .autocomplete-list {
+        position: absolute;
+        top: 100%;
+        left: 20%;
+        width: 60%;
+        border: 1px solid #aaa;
+        border-top: none;
+        background: #fff;
+        z-index: 1000;
+        max-height: 250px;
+        overflow-y: auto;
+        border-radius: 0 0 6px 6px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    .autocomplete-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        cursor: pointer;
+    }
+
+    .autocomplete-item:hover {
+        background: #f0f0f0;
+    }
+
+    .autocomplete-item img {
+        width: 24px;
+        height: 24px;
+        object-fit: contain;
+        border-radius: 50%;
+    }
+
+    .container {
+        max-width: 900px;
+        margin: auto;
+        padding: 1rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .card {
+        background: #ffffffcc;
+        padding: 1rem;
+        border-radius: 12px;
+        border: 1px solid #ddd;
+        margin-bottom: 1rem;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        display: flex;
+        flex-direction: column;
+    }
+
+    h2 {
+        color: #2d7d46;
+        margin-bottom: 0.5rem;
+        font-size: 1.4rem;
+        border-left: 4px solid #2d7d46;
+        padding-left: 8px;
+    }
+
+    ul {
+        list-style: none;
+        padding: 0;
+    }
+
+    li {
+        margin-bottom: 0.75rem;
+        line-height: 1.3rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    a {
+        text-decoration: none;
+        color: #1a4d8f;
+        font-weight: bold;
+    }
+
+    a:hover {
+        text-decoration: underline;
+    }
+
+    .time {
+        font-size: 0.8rem;
+        color: #555;
+    }
+
+    .news-img {
+        width: 60px;
+        height: 60px;
+        object-fit: cover;
+        border-radius: 6px;
+        flex-shrink: 0;
+    }
+</style>
+</head>
+<body>
+
+<header>Latest Crypto News</header>
+
+<div class="search-bar">
+    <input id="searchInput" type="text" placeholder="Search crypto news (e.g., Bitcoin, Ethereum)">
+    <button onclick="searchCryptoNews()">Search</button>
+    <div id="autocompleteList" class="autocomplete-list" style="display:none;"></div>
+</div>
+
+<div class="container">
+    <!-- SEARCH RESULTS -->
+    <div class="card" id="searchResultsCard" style="display:none;">
+        <h2>Search Results</h2>
+        <ul id="searchResults"></ul>
+    </div>
+
+    <!-- CRYPTO NEWS -->
+    <div class="card">
+        <h2>Crypto News</h2>
+        <ul id="cryptoNews"></ul>
+    </div>
+</div>
+
+<script>
+let cryptoNewsData = [];
+let cryptoList = []; // {name, image}
+
+// Fetch top 100 cryptos for autocomplete with logos
+async function fetchTopCryptos() {
+    try {
+        const res = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1');
+        const data = await res.json();
+        cryptoList = data.map(c => ({ name: c.name, image: c.image }));
+    } catch (error) {
+        console.error("Error fetching cryptos:", error);
+    }
+}
+
+// Fetch crypto news
+async function fetchCryptoNews() {
+    try {
+        const res = await fetch('https://min-api.cryptocompare.com/data/v2/news/?lang=EN');
+        const data = await res.json();
+        cryptoNewsData = data.Data;
+
+        const list = document.getElementById("cryptoNews");
+        list.innerHTML = "";
+
+        data.Data.slice(0, 10).forEach(item => {
+            const li = document.createElement("li");
+            li.innerHTML = `
+                <img src="${item.imageurl || 'https://via.placeholder.com/60'}" class="news-img" alt="news">
+                <div>
+                    <a href="${item.url}" target="_blank">${item.title}</a>
+                    <div class="time">${new Date(item.published_on * 1000).toLocaleString()}</div>
+                </div>
+            `;
+            list.appendChild(li);
+        });
+    } catch (error) {
+        console.error("Error fetching crypto news:", error);
+    }
+}
+
+// Search function
+function searchCryptoNews() {
+    const query = document.getElementById("searchInput").value.trim().toLowerCase();
+    const resultsCard = document.getElementById("searchResultsCard");
+    const resultsList = document.getElementById("searchResults");
+
+    if (!query) {
+        resultsCard.style.display = "none";
+        return;
+    }
+
+    const filtered = cryptoNewsData.filter(item => item.title.toLowerCase().includes(query));
+    resultsCard.style.display = "block";
+    resultsList.innerHTML = "";
+
+    if (filtered.length === 0) {
+        resultsList.innerHTML = `<li>No results found for "${query}".</li>`;
+        return;
+    }
+
+    filtered.slice(0, 20).forEach(item => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+            <img src="${item.imageurl || 'https://via.placeholder.com/60'}" class="news-img" alt="news">
+            <div>
+                <a href="${item.url}" target="_blank">${item.title}</a>
+                <div class="time">${new Date(item.published_on * 1000).toLocaleString()}</div>
+            </div>
+        `;
+        resultsList.appendChild(li);
+    });
+}
+
+// Autocomplete with logos
+const searchInput = document.getElementById("searchInput");
+const autocompleteList = document.getElementById("autocompleteList");
+
+searchInput.addEventListener("input", function() {
+    const val = this.value.toLowerCase();
+    autocompleteList.innerHTML = "";
+    if (!val) {
+        autocompleteList.style.display = "none";
+        document.getElementById("searchResultsCard").style.display = "none";
+        return;
+    }
+
+    const matches = cryptoList.filter(c => c.name.toLowerCase().includes(val));
+    if (matches.length === 0) {
+        autocompleteList.style.display = "none";
+        return;
+    }
+
+    matches.forEach(c => {
+        const div = document.createElement("div");
+        div.classList.add("autocomplete-item");
+        div.innerHTML = `<img src="${c.image}" alt="${c.name}">${c.name}`;
+        div.addEventListener("click", function() {
+            searchInput.value = c.name;
+            autocompleteList.style.display = "none";
+            searchCryptoNews();
+        });
+        autocompleteList.appendChild(div);
+    });
+    autocompleteList.style.display = "block";
+});
+
+// Enter key search
+searchInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+        e.preventDefault();
+        autocompleteList.style.display = "none";
+        searchCryptoNews();
+    }
+});
+
+// Initialize
+async function initializeApp() {
+    await fetchTopCryptos();
+    fetchCryptoNews();
+    setInterval(fetchCryptoNews, 60000);
+}
+
+initializeApp();
+</script>
+
+</body>
+</html>
